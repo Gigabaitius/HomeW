@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Дом — Главная</title>
+
+  <!-- ====== Стили ====== -->
+  <style>
+    *{box-sizing:border-box}
+    html,body{min-height:100%}
+    :root{
+      --bg0:#0d0d23; --bg1:#1a1a3e; --bg2:#2d1b3d;
+      --card:rgba(255,255,255,.06);
+      --border:rgba(255,255,255,.12);
+      --text:#e8e8f0; --muted:#a0a0b8;
+      --a1:#ff6b9d; --a2:#c44bd4; --a3:#7c3aed;
+      --ok:#10b981; --bad:#ef4444;
+    }
+    body{
+      margin:0;
+      background:linear-gradient(135deg,var(--bg0) 0%,var(--bg1) 50%,var(--bg2) 100%);
+      color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif;
+      font-weight:500;
+    }
+    .container{max-width:1080px;margin:0 auto;padding:16px}
+    .header{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+    .title{font-size:22px;font-weight:800}
+    .accent{background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .btn{appearance:none;border:0;background:rgba(255,255,255,.1);color:#fff;padding:12px 14px;border-radius:14px;cursor:pointer}
+    .btn:hover{background:rgba(255,255,255,.18)}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+    .card{background:var(--card);backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:20px;padding:16px;transition:.3s}
+    .card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.2)}
+    .card-progress{margin-bottom:24px;} /* ОТСТУП ПОД ПРОГРЕСС-БАРОМ */
+    .muted{color:var(--muted)}
+    .bar{height:12px;background:rgba(255,255,255,.1);border-radius:8px;overflow:hidden}
+    .fill{height:100%;width:0%;background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));transition:width .6s}
+    .pct{margin-top:6px;text-align:center;color:var(--muted)}
+    .dayhdr{display:flex;align-items:center;justify-content:space-between}
+    .tasks{display:none;margin-top:12px;flex-direction:column;gap:8px}
+    .card.expanded .tasks{display:flex}
+    .task{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);padding:10px;border-radius:12px}
+    .check{width:20px;height:20px;border:2px solid #a0a0b8;border-radius:6px;cursor:pointer;position:relative;flex:0 0 auto}
+    .check.done{background:linear-gradient(135deg,var(--ok),#06d6a0);border-color:var(--ok)}
+    .check.done::after{content:'\2713';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;color:#fff;font-weight:700}
+    .task.done .txt{opacity:.6;text-decoration:line-through}
+
+    /* Страницы */
+    .page{display:none;animation:fade .25s}
+    .page.active{display:block}
+    @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+    .phead{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+    .ptitle{font-size:24px;font-weight:800;background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+    /* Меню */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:.3s}
+    .overlay.show{opacity:1;pointer-events:auto}
+    .menu{position:fixed;top:0;left:0;height:100%;width:min(86vw,380px);background:rgba(13,13,35,.95);backdrop-filter:blur(20px);border-right:1px solid var(--border);transform:translateX(-100%);transition:.35s;padding:20px;overflow:auto}
+    .menu.open{transform:none}
+    .mttl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 0}
+    .mitem{padding:12px 14px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:14px;margin:6px 0;cursor:pointer}
+    .mitem:hover{background:rgba(255,255,255,.1)}
+    .mitem.private{border-left:3px solid #ffd700}
+    .mitem.shared{border-left:3px solid var(--ok)}
+
+    @media (max-width:768px){
+      .container{padding:12px}
+      .header{flex-direction:column;align-items:flex-start;gap:10px}
+      .title{font-size:20px}
+      .btn{padding:10px 12px}
+    }
+    .txt{word-break:break-word;overflow-wrap:anywhere}
+  </style>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const { createClient } = supabase;
+    const SUPABASE_URL  = 'https://vkxwcxnufuuemclvduoh.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZreHdjeG51ZnV1ZW1jbHZkdW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0MDE3MjAsImV4cCI6MjA3Mjk3NzcyMH0.vCbiWFEjIdznoFkR2BniqXWnmThBGI-vMHVo69L1TDM';
+    window.sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+  </script>
+</head>
+<body>
+
+<!-- ===== Проверка сессии и роль ===== -->
+<script>
+  window.__isAdmin = false;
+  (async function guard(){
+    const s = await sb.auth.getSession();
+    if (!s.data || !s.data.session) { window.location.href='login.html'; return; }
+    const uid = s.data.session.user.id;
+    const prof = await sb.from('profiles').select('id,username,display_name,role').eq('id', uid).single();
+    if (prof.error || !prof.data) { window.location.href='login.html'; return; }
+    window.__currentUser = prof.data;
+    window.__isAdmin = (prof.data.role === 'admin');
+  })();
+</script>
+
+<div class="container">
+  <div class="header">
+    <div class="title">Привет, <span class="accent" id="helloName"></span>!</div>
+    <div class="row">
+      <button class="btn" id="menuBtn">☰ Меню</button>
+      <button class="btn" id="logoutBtn">Выйти</button>
+    </div>
+  </div>
+
+  <!-- Прогресс недели (добавлен отступ через .card-progress) -->
+  <div class="card card-progress">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div style="font-weight:800">Прогресс недели</div>
+      <div class="muted" id="weekPct">0% выполнено</div>
+    </div>
+    <div class="bar" style="margin-top:8px"><div id="weekFill" class="fill"></div></div>
+  </div>
+
+  <!-- Неделя -->
+  <div id="weekPage" class="page active">
+    <div id="daysGrid" class="grid"></div>
+  </div>
+<!-- ====== Admin / Конструктор (вставить среди других .page) ====== -->
+<div id="adminPage" class="page" style="display:none;">
+  <div class="phead">
+    <div class="ptitle">Админ — конструктор</div>
+    <div class="pactions">
+      <button class="btn" onclick="enterUserMode()">↪ Пользовательский режим</button>
+      <button class="btn" onclick="logout()">Выйти</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 1) Добавить задачу (админ может назначать кому угодно) -->
+    <div class="card">
+      <h3>1) Добавить задачу</h3>
+      <div class="row" style="gap:8px;align-items:center">
+        <label>День:</label>
+        <select id="adminTaskDay">
+          <option>Понедельник</option><option>Вторник</option><option>Среда</option>
+          <option>Четверг</option><option>Пятница</option><option>Суббота</option><option>Воскресенье</option>
+        </select>
+
+        <label>Кому:</label>
+        <select id="adminTaskUser">
+          <!-- наполняется динамически при setupAdminPage() -->
+        </select>
+      </div>
+
+      <div style="margin-top:10px">
+        <input id="adminTaskText" placeholder="Текст задачи" style="width:70%">
+        <button class="btn" onclick="adminAddTask()">+ Добавить</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Задачи будут видны только выбранному пользователю.</div>
+    </div>
+
+    <!-- 2) Создать вкладку -->
+    <div class="card">
+      <h3>2) Создать вкладку</h3>
+      <div class="row" style="gap:8px;align-items:center">
+        <input id="adminNewTabTitle" placeholder="Название вкладки" style="width:60%">
+        <select id="adminNewTabFor">
+          <option value="all">Общее (видят оба)</option>
+          <option value="nika">Ника</option>
+          <option value="slavik">Славик</option>
+        </select>
+        <input id="adminNewTabSort" type="number" value="100" style="width:80px">
+      </div>
+      <div style="margin-top:10px">
+        <button class="btn" onclick="adminCreateTab()">+ Создать вкладку</button>
+      </div>
+    </div>
+
+    <!-- 3) Список вкладок / блоков (заглушка, наполняется динамически) -->
+    <div class="card" style="min-height:200px" id="adminTabsList">
+      <h3>3) Вкладки</h3>
+      <div id="adminTabsInner" class="muted">Загрузка...</div>
+    </div>
+  </div>
+
+  <!-- Нижняя панель: добавление контент-блоков в выбранную вкладку -->
+  <div class="card" style="margin-top:18px">
+    <h3>4) Блоки контента во вкладке</h3>
+    <div class="row" style="gap:10px;align-items:center">
+      <label>Текущая вкладка:</label>
+      <select id="adminSelectedTab"></select>
+      <button class="btn" onclick="adminRefreshTabs()">Обновить</button>
+    </div>
+
+    <div style="margin-top:12px">
+      <select id="adminBlockType">
+        <option value="p">Параграф</option>
+        <option value="accordion">Аккордеон</option>
+        <option value="heading">Заголовок</option>
+      </select>
+      <input id="adminBlockTitle" placeholder="Заголовок (опционально)" style="width:40%;margin-left:8px">
+    </div>
+
+    <div style="margin-top:8px">
+      <textarea id="adminBlockContent" placeholder="Текст (markdown допустим)" style="width:100%;height:140px"></textarea>
+    </div>
+
+    <div style="margin-top:10px">
+      <button class="btn" onclick="adminAddBlock()">+ Добавить блок</button>
+    </div>
+
+    <div id="adminBlocksList" style="margin-top:10px"></div>
+  </div>
+</div>
+<!-- ====== /Admin ====== -->
+
+<div id="giftsPage" class="page" style="display:none">
+  <div class="phead">
+    <div class="ptitle">🎁 Мои подарки</div>
+    <button class="btn" onclick="showPage('weekPage')">← К неделе</button>
+  </div>
+
+  <!-- Только для админа: фильтр по пользователю -->
+  <div id="giftsAdminBar" class="card" style="display:none">
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <div class="muted">Показывать подарки пользователя:</div>
+      <select id="giftsUserFilter"></select>
+      <button class="btn" onclick="loadGifts()">Обновить</button>
+    </div>
+  </div>
+
+  <!-- Добавить подарок (владелец добавляет себе; админ может выбрать владельца) -->
+  <div class="card">
+    <div class="muted" style="margin-bottom:8px">Добавить подарок</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <input id="giftTitle" placeholder="Название" style="min-width:220px;flex:2">
+      <input id="giftUrl"   placeholder="Ссылка (https://…)" style="min-width:220px;flex:3">
+      <input id="giftCost"  type="number" step="0.01" placeholder="Стоимость" style="width:160px">
+      <select id="giftOwnerSelect" style="display:none;width:220px"></select><!-- показ только администратору -->
+      <input id="giftNote"  placeholder="Заметка (опционально)" style="min-width:220px;flex:3">
+      <button class="btn" onclick="addGift()">+ Добавить</button>
+    </div>
+  </div>
+
+  <!-- Список подарков -->
+  <div id="giftsList" class="grid"></div>
+</div>
+
+
+  <!-- Бюджет (общее) -->
+  <div id="budgetPage" class="page">
+    <div class="phead"><div class="ptitle">Бюджет</div><button class="btn" onclick="showPage('weekPage')">← Назад</button></div>
+
+    <div class="row" style="gap:8px;margin:6px 0">
+      <button class="btn" onclick="budgetPrevMonth()">« Пред</button>
+      <div class="muted" id="budgetMonthLabel">Месяц</div>
+      <button class="btn" onclick="budgetNextMonth()">След »</button>
+    </div>
+
+    <div class="row" style="gap:12px;margin:8px 0">
+      <div class="card" style="flex:1">
+        <div class="muted">Доходы</div>
+        <div id="sumIncome" style="font-weight:800;font-size:20px">0 ₽</div>
+      </div>
+      <div class="card" style="flex:1">
+        <div class="muted">Расходы</div>
+        <div id="sumExpense" style="font-weight:800;font-size:20px">0 ₽</div>
+      </div>
+      <div class="card" style="flex:1">
+        <div class="muted">Баланс</div>
+        <div id="sumBalance" style="font-weight:800;font-size:20px">0 ₽</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">Добавить запись</div>
+      <div class="row" style="gap:8px">
+        <select id="bType" class="btn" style="width:140px;background:rgba(255,255,255,.06);border:1px solid var(--border)">
+          <option value="income">Доход</option>
+          <option value="expense">Расход</option>
+        </select>
+        <input id="bAmount" type="number" step="0.01" placeholder="Сумма" class="btn" style="width:160px;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <input id="bCategory" placeholder="Категория" class="btn" style="width:200px;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <input id="bNote" placeholder="Примечание" class="btn" style="flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <button class="btn" onclick="addBudget()">Добавить</button>
+      </div>
+    </div>
+
+    <div id="budgetList" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Долги (общее) -->
+  <div id="debtsPage" class="page">
+    <div class="phead"><div class="ptitle">Долги</div><button class="btn" onclick="showPage('weekPage')">← Назад</button></div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">Добавить долг</div>
+      <div class="row" style="gap:8px">
+        <input id="dCounterparty" placeholder="Контрагент" class="btn" style="width:220px;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <input id="dAmount" type="number" step="0.01" placeholder="Сумма" class="btn" style="width:140px;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <select id="dDirection" class="btn" style="width:200px;background:rgba(255,255,255,.06);border:1px solid var(--border)">
+          <option value="owed_by_us">Мы должны</option>
+          <option value="owed_to_us">Нам должны</option>
+        </select>
+        <input id="dDue" type="date" class="btn" style="width:180px;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <input id="dNote" placeholder="Примечание" class="btn" style="flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>
+        <button class="btn" onclick="addDebt()">Добавить</button>
+      </div>
+    </div>
+
+    <div id="debtsList" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- Меню -->
+<div id="overlay" class="overlay"></div>
+<aside id="menu" class="menu">
+  <div class="mttl">Общие</div>
+  <div class="mitem shared" onclick="openBudget()">📒 Бюджет</div>
+  <div class="mitem shared" onclick="openDebts()">💳 Долги</div>
+
+  <div class="mttl" style="margin-top:14px">Личное</div>
+  <div class="mitem private" onclick="showPage('giftsPage')">🎁 Мои подарки</div>
+  <div class="mt1">Админка</div>
+<div class="mitem admin-only" onclick="showPage('adminPage')">⚙ Конструктор</div>
+
+<div class="mt1">CMS</div>
+<div class="mitem admin-only" onclick="showPage('cmsPage')">🗂 Управление</div>
+</aside>
+
+<!-- ===== ЛОГИКА ===== -->
+<script>
+  /* UI: меню/выход */
+  const overlay = document.getElementById('overlay');
+  const menu = document.getElementById('menu');
+  document.getElementById('menuBtn').onclick = () => { overlay.classList.add('show'); menu.classList.add('open'); };
+  overlay.onclick = () => { overlay.classList.remove('show'); menu.classList.remove('open'); };
+
+  async function doLogout(){ try{ await sb.auth.signOut(); }catch(e){} sessionStorage.removeItem('dom.currentUser'); location.href='login.html'; }
+  document.getElementById('logoutBtn').onclick = doLogout;
+
+  function showPage(id){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    overlay.classList.remove('show'); menu.classList.remove('open');
+    if (id==='giftsPage') renderGifts();
+  }
+
+  /* Приветствие */
+  (async function initHello(){
+    const s = await sb.auth.getSession();
+    const uid = s.data.session.user.id;
+    const profQ = await sb.from('profiles').select('id,username,display_name,role').eq('id', uid).single();
+    const prof = profQ.data || { username:'Пользователь' };
+    document.getElementById('helloName').textContent = prof.username || prof.display_name || 'Пользователь';
+  })();
+
+  /* ===== Неделя / задачи ===== */
+  const DAYS = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+  function dayIndexByName(name){
+    return {'Понедельник':1,'Вторник':2,'Среда':3,'Четверг':4,'Пятница':5,'Суббота':6,'Воскресенье':7}[name] || 1;
+  }
+  function fmtMoney(n){ return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(Number(n||0)); }
+
+ async function loadTasksForUser(){
+  const s = await sb.auth.getSession();
+  const uid = s.data.session.user.id;
+  const q = await sb.from('tasks')
+    .select('id, day_of_week, title, status, user_id')
+    .eq('user_id', uid)
+    .order('day_of_week', { ascending: true });
+  return q.error ? [] : (q.data || []);
+}
+  async function setTaskStatus(id, status){ await sb.from('tasks').update({ status }).eq('id', id); }
+  async function addTask(dayName){
+    if (!window.__isAdmin) return; // только админ
+    var inp = document.getElementById('addtask-'+dayName);
+    var title = (inp?.value||'').trim(); if (!title) return;
+    const s = await sb.auth.getSession(); const uid = s.data.session.user.id;
+    const dow = dayIndexByName(dayName);
+    let payload = { day_of_week: dow, title, user_id: uid };
+await sb.from('tasks').insert(payload);
+    if (inp) inp.value=''; await renderWeek();
+  }
+
+  async function resetIfSundayAllCompleted(rows){
+    const today = new Date(); const isSunday = today.getDay()===0;
+    if (!isSunday) return;
+    const anyTodo = rows.some(r=>r.status==='todo');
+    if (anyTodo) return;
+    await sb.from('tasks').update({ status: 'todo' }).neq('status','todo');
+  }
+
+  async function renderWeek(){
+    const rows = await loadTasksForUser();
+    await resetIfSundayAllCompleted(rows);
+
+    const byDay = {};
+    DAYS.forEach(d=> byDay[d]=[]);
+    rows.forEach(r=>{
+      const name = DAYS[(Number(r.day_of_week||1)-1+7)%7];
+      byDay[name].push(r);
+    });
+
+    const grid = document.getElementById('daysGrid'); grid.innerHTML='';
+    let total=0, done=0;
+
+    DAYS.forEach(day=>{
+      const list = byDay[day]||[];
+      const allMarked = list.length>0 && list.every(x=>x.status!=='todo');
+      if (allMarked) return;       // скрыть день, если все задачи отмечены
+      if (!window.__isAdmin && list.length===0) return; // у юзеров пустые дни не показываем
+
+      const card = document.createElement('div'); card.className='card';
+      const hdr = document.createElement('div'); hdr.className='dayhdr';
+      const hleft = document.createElement('div'); hleft.style.fontWeight='800'; hleft.textContent = day;
+      const hright = document.createElement('div'); hright.className='muted'; hright.textContent='▼';
+      hdr.appendChild(hleft); hdr.appendChild(hright);
+      hdr.onclick = ()=> card.classList.toggle('expanded');
+      card.appendChild(hdr);
+
+      const listWrap = document.createElement('div'); listWrap.className='tasks';
+      list.forEach(t=>{
+        total++; if (t.status!=='todo') done++;
+        const row = document.createElement('div'); row.className='task' + (t.status==='done'?' done':'');
+        const box = document.createElement('div'); box.className='check' + (t.status==='done'?' done':'');
+        box.title = 'Отметить выполнено / снять отметку';
+        box.onclick = async ()=>{ await setTaskStatus(t.id, t.status==='done'?'todo':'done'); renderWeek(); };
+        const txt = document.createElement('div'); txt.className='txt'; txt.style.flex='1'; txt.textContent = t.title;
+        row.appendChild(box); row.appendChild(txt);
+        listWrap.appendChild(row);
+      });
+
+      // Добавление задач — только для админа
+      if (window.__isAdmin){
+        const addRow = document.createElement('div'); addRow.className='row'; addRow.style.marginTop='8px';
+        addRow.innerHTML =
+          '<input id="addtask-'+day+'" class="btn" placeholder="Добавить задачу" '+
+          'style="flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border)"/>'+
+          '<button class="btn" onclick="addTask(\''+day+'\')">Добавить</button>';
+        listWrap.appendChild(addRow);
+      }
+
+      card.appendChild(listWrap);
+      grid.appendChild(card);
+    });
+
+    const pct = total ? Math.floor(done/total*100) : 0;
+    document.getElementById('weekFill').style.width = pct+'%';
+    document.getElementById('weekPct').textContent = pct + '% выполнено';
+  }
+
+  /* ===== Подарки (личные) ===== */
+  async function loadGifts(){
+    const s = await sb.auth.getSession();
+    const uid = s.data.session.user.id;
+
+    let q = await sb.from('gifts').select('id,title,link,target_amount,saved_amount,owner_id,user_id,created_at').eq('owner_id', uid).order('created_at',{ascending:false});
+    if (q.error) q = await sb.from('gifts').select('id,title,link,target_amount,saved_amount,owner_id,user_id,created_at').eq('user_id', uid).order('created_at',{ascending:false});
+    if (q.error) q = await sb.from('gifts').select('id,title,link,target_amount,saved_amount,created_at').order('created_at',{ascending:false});
+    return q.error ? [] : (q.data||[]);
+  }
+  async function addGift(){
+    const s = await sb.auth.getSession();
+    const uid = s.data.session.user.id;
+
+    const title = (document.getElementById('gTitle').value||'').trim();
+    const link  = (document.getElementById('gLink').value||'').trim();
+    const target= parseFloat(document.getElementById('gTarget').value);
+    if (!title || !target || target<=0) { alert('Название и стоимость обязательны'); return; }
+    let payload = { title, link: link||null, target_amount: target, saved_amount: 0 };
+    try{ payload.owner_id = uid; }catch(e){}
+    try{ payload.user_id  = uid; }catch(e){}
+    const r = await sb.from('gifts').insert(payload);
+    if (r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('gTitle').value=''; document.getElementById('gLink').value=''; document.getElementById('gTarget').value='';
+    renderGifts();
+  }
+  async function delGift(id){ await sb.from('gifts').delete().eq('id', id); renderGifts(); }
+  async function addAmt(id){
+    const el = document.getElementById('amt-'+id);
+    const v = parseFloat(el.value); if (!v || v<=0) return;
+    const curQ = await sb.from('gifts').select('saved_amount').eq('id', id).single();
+    if (curQ.error) return;
+    await sb.from('gifts').update({ saved_amount: Number(curQ.data.saved_amount||0)+v }).eq('id', id);
+    el.value=''; renderGifts();
+  }
+  async function renderGifts(){
+    const body = document.getElementById('giftsBody');
+    const gifts = await loadGifts();
+    if (!gifts.length){ body.innerHTML = '<div class="card">Пока нет подарков</div>'; return; }
+    body.innerHTML = gifts.map(function(g){
+      const pct = g.target_amount ? Math.min(100, Math.round(g.saved_amount/g.target_amount*100)) : 0;
+      return '<div class="card">'
+        + '<div class="row" style="justify-content:space-between">'
+        +   '<div><div style="font-weight:700">'+g.title+'</div>'+(g.link?'<a href="'+g.link+'" target="_blank" style="color:#60a5fa">Ссылка</a>':'')+'</div>'
+        +   '<button class="btn" onclick="delGift(\''+g.id+'\')">Удалить</button>'
+        + '</div>'
+        + '<div class="muted" style="margin:6px 0">'+fmtMoney(g.saved_amount)+' / '+fmtMoney(g.target_amount)+'</div>'
+        + '<div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>'
+        + '<div class="row" style="margin-top:8px">'
+        +   '<input id="amt-'+g.id+'" class="btn" placeholder="Сумма" type="number" style="flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border)">'
+        +   '<button class="btn" onclick="addAmt(\''+g.id+'\')">+ Добавить</button>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  /* ===== Бюджет ===== */
+  function monthRange(offset){
+    var d = new Date(); d.setDate(1);
+    d.setMonth(d.getMonth()+offset);
+    var start = new Date(d.getFullYear(), d.getMonth(), 1);
+    var end   = new Date(d.getFullYear(), d.getMonth()+1, 1);
+    return { start: start.toISOString(), end: end.toISOString(), label: d.toLocaleString('ru-RU',{month:'long', year:'numeric'}) };
+  }
+  var budgetMonthOffset = 0;
+  function openBudget(){ showPage('budgetPage'); loadBudget(); }
+  function budgetPrevMonth(){ budgetMonthOffset--; loadBudget(); }
+  function budgetNextMonth(){ budgetMonthOffset++; loadBudget(); }
+  async function loadBudget(){
+    document.getElementById('budgetMonthLabel').textContent = monthRange(budgetMonthOffset).label;
+    const {start,end} = monthRange(budgetMonthOffset);
+    const q = await sb.from('budget_entries').select('id, amount, category, note, created_at').gte('created_at', start).lt('created_at', end).order('created_at',{ascending:false});
+    const rows = q.error ? [] : (q.data||[]);
+    renderBudget(rows);
+  }
+  function renderBudget(rows){
+    var income=0, expense=0;
+    var html = rows.map(function(r){
+      if (Number(r.amount)>=0) income += Number(r.amount);
+      else expense += Math.abs(Number(r.amount));
+      var color = Number(r.amount)>=0 ? '#10b981' : '#ef4444';
+      var sign  = Number(r.amount)>=0 ? '+' : '−';
+      return '<div class="card">'
+        + '<div class="row" style="justify-content:space-between">'
+        +   '<div><div style="font-weight:700">'+(r.category||'Без категории')+'</div>'
+        +   '<div class="muted">'+new Date(r.created_at).toLocaleString('ru-RU')+(r.note? ' • '+r.note : '')+'</div></div>'
+        +   '<div style="font-weight:800;color:'+color+'">'+sign+' '+fmtMoney(Math.abs(r.amount))+'</div>'
+        + '</div>'
+        + '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="delBudget(\''+r.id+'\')">Удалить</button></div>'
+        + '</div>';
+    }).join('');
+    document.getElementById('budgetList').innerHTML = html || '<div class="card">Пока нет записей за период</div>';
+    document.getElementById('sumIncome').textContent  = fmtMoney(income);
+    document.getElementById('sumExpense').textContent = fmtMoney(expense);
+    document.getElementById('sumBalance').textContent = fmtMoney(income - expense);
+  }
+  async function addBudget(){
+    var type = document.getElementById('bType').value;
+    var amt  = parseFloat(document.getElementById('bAmount').value);
+    var cat  = (document.getElementById('bCategory').value||'').trim();
+    var note = (document.getElementById('bNote').value||'').trim();
+    if (!amt || amt<=0){ alert('Введите сумму'); return; }
+    var amount = type==='income' ? Math.abs(amt) : -Math.abs(amt);
+    const r = await sb.from('budget_entries').insert({ amount: amount, category: cat||null, note: note||null });
+    if (r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('bAmount').value=''; document.getElementById('bCategory').value=''; document.getElementById('bNote').value='';
+    loadBudget();
+  }
+  async function delBudget(id){ await sb.from('budget_entries').delete().eq('id', id); loadBudget(); }
+
+  /* ===== Долги ===== */
+  async function openDebts(){ showPage('debtsPage'); await loadDebts(); }
+  async function loadDebts(){
+    const q = await sb.from('debts').select('id,counterparty,amount,direction,due_date,note,created_at').order('created_at',{ascending:false});
+    const debts = q.error?[]:(q.data||[]);
+    let pays = [];
+    try{ const pq = await sb.from('debt_payments').select('id,debt_id,amount,created_at,user_id').order('created_at',{ascending:true}); if (!pq.error) pays = pq.data||[]; }catch(e){}
+    const byDebt = {}; pays.forEach(p=> byDebt[p.debt_id] = (byDebt[p.debt_id]||0) + Number(p.amount||0));
+    const html = debts.map(d=>{
+      const paid = byDebt[d.id]||0;
+      const remain = Math.max(0, Number(d.amount)-paid);
+      const pct = d.amount ? Math.min(100, Math.round(paid/Number(d.amount)*100)) : 0;
+      const dirLabel = d.direction==='owed_by_us' ? 'Мы должны' : 'Нам должны';
+      return '<div class="card">'
+        + '<div class="row" style="justify-content:space-between">'
+        +   '<div><div style="font-weight:700">'+d.counterparty+' • '+dirLabel+'</div>'
+        +       '<div class="muted">Сумма: '+fmtMoney(d.amount)+(d.due_date? ' • Срок: '+d.due_date:'')+(d.note?' • '+d.note:'')+'</div></div>'
+        +   '<button class="btn" onclick="delDebt(\''+d.id+'\')">Удалить</button>'
+        + '</div>'
+        + '<div class="muted" style="margin-top:6px">Внесено: '+fmtMoney(paid)+' • Осталось: '+fmtMoney(remain)+'</div>'
+        + '<div class="bar" style="margin-top:6px"><div class="fill" style="width:'+pct+'%"></div></div>'
+        + '<div class="row" style="margin-top:8px;gap:8px">'
+        +   '<input id="pay-'+d.id+'" class="btn" placeholder="Сумма взноса" type="number" step="0.01" style="width:180px;background:rgba(255,255,255,.06);border:1px solid var(--border)">'
+        +   '<button class="btn" onclick="addPayment(\''+d.id+'\')">+ Внести</button>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+    document.getElementById('debtsList').innerHTML = html || '<div class="card">Пока нет долгов</div>';
+  }
+  async function addDebt(){
+    var cp = (document.getElementById('dCounterparty').value||'').trim();
+    var amt = parseFloat(document.getElementById('dAmount').value);
+    var dir = document.getElementById('dDirection').value;
+    var due = document.getElementById('dDue').value || null;
+    var note= (document.getElementById('dNote').value||'').trim() || null;
+    if (!cp || !amt || amt<=0) { alert('Введите контрагента и сумму'); return; }
+    const r = await sb.from('debts').insert({ counterparty: cp, amount: amt, direction: dir, due_date: due, note: note });
+    if (r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('dCounterparty').value=''; document.getElementById('dAmount').value=''; document.getElementById('dNote').value=''; document.getElementById('dDue').value='';
+    loadDebts();
+  }
+  async function delDebt(id){ await sb.from('debts').delete().eq('id', id); loadDebts(); }
+  async function addPayment(debtId){
+    var el = document.getElementById('pay-'+debtId);
+    var v = parseFloat(el.value); if (!v || v<=0) return;
+    try{
+      const r = await sb.from('debt_payments').insert({ debt_id: debtId, amount: v });
+      if (r.error){ alert('Ошибка: '+r.error.message); return; }
+      el.value=''; loadDebts();
+    }catch(e){
+      alert('Чтобы учитывались взносы и прогресс, создайте таблицу debt_payments в Supabase.');
+    }
+  }
+/* ===== Подарки (личные, админ видит всех) ===== */
+const giftMoney = (n)=> (Number(n||0)).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₽';
+
+async function giftGetSessionUid(){ const s = await sb.auth.getSession(); return s.data.session.user.id; }
+async function giftIsAdmin(){
+  const uid = await giftGetSessionUid();
+  const r = await sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle();
+  return !!(r.data && r.data.user_id);
+}
+async function giftLoadOwners(){
+  const r = await sb.from('profiles').select('id,display_name,username').neq('role','admin').order('username');
+  return r.error ? [] : (r.data||[]);
+}
+
+async function setupGiftsUI(){
+  const admin = await giftIsAdmin();
+  document.getElementById('giftsAdminBar').style.display = admin ? 'block' : 'none';
+  const ownerSel = document.getElementById('giftOwnerSelect');
+  ownerSel.style.display = admin ? 'block' : 'none';
+
+  if (admin){
+    const owners = await giftLoadOwners();
+    const opts = owners.map(u=>`<option value="${u.id}">${u.display_name||u.username||u.id}</option>`).join('');
+    document.getElementById('giftsUserFilter').innerHTML = `<option value="">— все —</option>` + opts;
+    ownerSel.innerHTML = `<option value="">— выбрать владельца —</option>` + opts;
+  }
+}
+
+async function openGiftsPage(){
+  await setupGiftsUI();
+  await loadGifts();
+}
+
+async function loadGifts(){
+  const admin = await giftIsAdmin();
+  let q = sb.from('gifts').select('id,user_id,title,url,cost,saved,note,created_at').order('created_at',{ascending:false});
+
+  if (!admin){
+    const uid = await giftGetSessionUid();
+    q = q.eq('user_id', uid);
+  } else {
+    const f = (document.getElementById('giftsUserFilter')?.value || '').trim();
+    if (f) q = q.eq('user_id', f);
+  }
+
+  const { data, error } = await q;
+  if (error){ alert('Ошибка загрузки подарков: '+error.message); return; }
+
+  const ownersMap = {};
+  if (admin){
+    const owners = await giftLoadOwners();
+    owners.forEach(u => ownersMap[u.id] = (u.display_name||u.username||u.id));
+  }
+
+  const box = document.getElementById('giftsList');
+  if (!data.length){
+    box.innerHTML = `<div class="card muted">Пока нет подарков</div>`;
+    return;
+  }
+
+  box.innerHTML = data.map(g=>{
+    const pct = g.cost>0 ? Math.min(100, Math.round((Number(g.saved||0)/Number(g.cost))*100)) : 0;
+    const ownerTag = admin ? `<div class="tag" style="margin-left:8px">${ownersMap[g.user_id]||g.user_id}</div>` : '';
+    return `
+      <div class="card">
+        <div class="row" style="justify-content:space-between;gap:10px;align-items:flex-start">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div style="font-weight:700">${g.title}</div>
+              ${g.url ? `<a href="${g.url}" target="_blank" rel="noopener" class="muted" style="text-decoration:underline">ссылка</a>` : ''}
+              ${ownerTag}
+            </div>
+            <div class="muted" style="margin-top:4px">Цена: ${giftMoney(g.cost)} • Отложено: ${giftMoney(g.saved)} • Осталось: ${giftMoney(Math.max(0, Number(g.cost)-Number(g.saved)))}</div>
+            ${g.note ? `<div class="muted" style="margin-top:4px">Заметка: ${g.note}</div>` : ''}
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="btn" onclick="toggleGiftEdit('${g.id}')">Редактировать</button>
+            <button class="btn" onclick="delGift('${g.id}')">Удалить</button>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="muted" style="margin-bottom:4px">Прогресс: ${pct}%</div>
+          <div style="height:10px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden">
+            <div style="height:10px;width:${pct}%;background:linear-gradient(90deg,#7c3aed,#ff6b9d)"></div>
+          </div>
+        </div>
+        <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+          <input id="giftDep_${g.id}" type="number" step="0.01" placeholder="Добавить взнос" style="width:160px">
+          <button class="btn" onclick="depositGift('${g.id}')">+ Отложить</button>
+        </div>
+        <div id="giftEdit_${g.id}" class="card" style="margin-top:12px;display:none">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input id="geTitle_${g.id}" value="${g.title||''}" placeholder="Название" style="min-width:200px;flex:2">
+            <input id="geUrl_${g.id}"   value="${g.url||''}"   placeholder="Ссылка" style="min-width:200px;flex:3">
+            <input id="geCost_${g.id}"  type="number" step="0.01" value="${g.cost||0}" placeholder="Стоимость" style="width:160px">
+            <input id="geSaved_${g.id}" type="number" step="0.01" value="${g.saved||0}" placeholder="Отложено (перезаписать)" style="width:200px">
+            <input id="geNote_${g.id}"  value="${g.note||''}"  placeholder="Заметка" style="min-width:200px;flex:3">
+            <button class="btn" onclick="saveGiftEdit('${g.id}')">Сохранить</button>
+            <button class="btn" onclick="toggleGiftEdit('${g.id}', false)">Отмена</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleGiftEdit(id, force){
+  const el = document.getElementById('giftEdit_'+id);
+  if (!el) return;
+  const show = (typeof force==='boolean') ? force : (el.style.display==='none');
+  el.style.display = show ? 'block' : 'none';
+}
+
+async function addGift(){
+  const title = document.getElementById('giftTitle').value.trim();
+  const url   = document.getElementById('giftUrl').value.trim();
+  const cost  = parseFloat(document.getElementById('giftCost').value);
+  const note  = document.getElementById('giftNote').value.trim();
+  if(!title || !cost || isNaN(cost)){ alert('Название и стоимость обязательны'); return; }
+
+  const admin = await giftIsAdmin();
+  let user_id = await giftGetSessionUid();
+  if (admin){
+    const sel = document.getElementById('giftOwnerSelect');
+    if (sel && sel.value) user_id = sel.value;
+  }
+
+  const { error } = await sb.from('gifts').insert({ user_id, title, url: url || null, cost, saved: 0, note: note || null });
+  if (error){ alert('Ошибка добавления: '+error.message); return; }
+
+  document.getElementById('giftTitle').value='';
+  document.getElementById('giftUrl').value='';
+  document.getElementById('giftCost').value='';
+  document.getElementById('giftNote').value='';
+  if (admin){ const sel = document.getElementById('giftOwnerSelect'); if (sel) sel.value=''; }
+  await loadGifts();
+}
+
+async function depositGift(id){
+  const inp = document.getElementById('giftDep_'+id);
+  const add = parseFloat(inp.value);
+  if (!add || isNaN(add) || add<=0){ alert('Введите сумму взноса > 0'); return; }
+  const cur = await sb.from('gifts').select('saved').eq('id', id).single();
+  if (cur.error){ alert('Ошибка чтения: '+cur.error.message); return; }
+  const saved = Number(cur.data.saved || 0) + add;
+  const { error } = await sb.from('gifts').update({ saved }).eq('id', id);
+  if (error){ alert('Ошибка обновления: '+error.message); return; }
+  inp.value='';
+  await loadGifts();
+}
+
+async function saveGiftEdit(id){
+  const title = document.getElementById('geTitle_'+id).value.trim();
+  const url   = document.getElementById('geUrl_'+id).value.trim();
+  const cost  = parseFloat(document.getElementById('geCost_'+id).value);
+  const saved = parseFloat(document.getElementById('geSaved_'+id).value);
+  const note  = document.getElementById('geNote_'+id).value.trim();
+  if(!title || !cost || isNaN(cost)){ alert('Название и стоимость обязательны'); return; }
+  if(isNaN(saved) || saved<0){ alert('Поле «Отложено» должно быть ≥ 0'); return; }
+  const { error } = await sb.from('gifts').update({
+    title, url: url || null, cost, saved, note: note || null
+  }).eq('id', id);
+  if (error){ alert('Ошибка сохранения: '+error.message); return; }
+  toggleGiftEdit(id, false);
+  await loadGifts();
+}
+
+async function delGift(id){
+  if (!confirm('Удалить подарок?')) return;
+  const { error } = await sb.from('gifts').delete().eq('id', id);
+  if (error){ alert('Ошибка удаления: '+error.message); return; }
+  await loadGifts();
+}
+
+  /* старт */
+  renderWeek();
+  
+</script>
+</body>
+</html>

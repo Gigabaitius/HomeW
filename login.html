@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Дом — Вход</title>
+
+  <style>
+    *{box-sizing:border-box} html,body{height:100%}
+    :root{
+      --bg:#0b0c12;--card:#141521;--border:#27293a;--text:#eef0f7;
+      --muted:#9aa3b2;--a1:#ff6b9d;--a2:#c44bd4;--a3:#7c3aed;
+    }
+    body{
+      margin:0;
+      background:
+        radial-gradient(80vmax 60vmax at 15% 8%, #1a1440 0%, transparent 60%),
+        radial-gradient(60vmax 40vmax at 85% 15%, #20122f 0%, transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg));
+      color:var(--text);
+      font:500 16px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    .wrap{min-height:100%;display:grid;place-items:center;padding:32px}
+    .card{
+      width:min(560px,92vw);
+      background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:28px;
+      padding:28px 22px;
+      backdrop-filter: blur(18px);
+      box-shadow:0 20px 60px rgba(0,0,0,.45);
+      overflow:hidden;
+    }
+    h1{
+      margin:0 0 12px;font-size:28px;font-weight:900;letter-spacing:.2px;
+      background:linear-gradient(135deg,var(--a1),var(--a2),var(--a3));
+      -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    }
+    p{margin:0 0 18px;color:var(--muted);font-weight:400}
+    label{display:block;margin:14px 0 6px;font-weight:600;color:#cfd3e0}
+    input{
+      width:100%;padding:12px 14px;border-radius:14px;background:#0e0f16;
+      border:1px solid var(--border);color:var(--text);outline:none
+    }
+    input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.15)}
+    .actions{display:flex;justify-content:flex-start;margin-top:18px}
+    .btn{
+      appearance:none;border:0;cursor:pointer;border-radius:14px;padding:12px 16px;
+      background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));color:white;
+      font-weight:800;letter-spacing:.2px
+    }
+    .error{margin-top:12px;color:#ff6b6b;min-height:1.2em}
+    .foot{margin-top:10px;color:var(--muted);font-size:13px}
+    @media (max-width:520px){ h1{font-size:24px} .card{padding:22px 16px;border-radius:22px} }
+  </style>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const { createClient } = supabase;
+    // Твои значения из Supabase:
+    const SUPABASE_URL  = 'https://vkxwcxnufuuemclvduoh.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZreHdjeG51ZnV1ZW1jbHZkdW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0MDE3MjAsImV4cCI6MjA3Mjk3NzcyMH0.vCbiWFEjIdznoFkR2BniqXWnmThBGI-vMHVo69L1TDM';
+    window.sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Дом — вход</h1>
+      <p>Логин и пароль для Ники, Славика или администратора.</p>
+
+      <form id="loginForm" novalidate>
+        <label for="username">Логин</label>
+        <input id="username" name="username" autocomplete="username" required placeholder="Никося / Славик / admin"/>
+
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Пароль"/>
+
+        <div class="actions">
+          <button class="btn" type="submit">Войти</button>
+        </div>
+        <div id="error" class="error"></div>
+        <div class="foot">Если уже авторизованы — сразу попадёте в приложение.</div>
+      </form>
+    </div>
+  </div>
+
+<script>
+  // Маппинг «логин → email в Supabase Auth»
+  const mapLoginToEmail = {'Никося':'nika@dom.local','Славик':'slavik@dom.local','admin':'admin@dom.local','Админ':'admin@dom.local'};
+
+  async function sbLogin(username, password){
+    const email = mapLoginToEmail[username] || username;
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    const uid = data.user.id;
+    const profQ = await sb.from('profiles')
+      .select('id,username,display_name,role')
+      .eq('id', uid).single();
+    if (profQ.error) throw profQ.error;
+
+    sessionStorage.setItem('dom.currentUser', JSON.stringify(profQ.data));
+    return profQ.data;
+  }
+
+  const redirectToApp = (role) => {
+    if (role === 'admin') location.href = 'admin.html';
+    else location.href = 'index.html';
+  };
+
+  // Если сессия есть — сразу в приложение
+  (async ()=>{
+    const s = await sb.auth.getSession();
+    if (s.data && s.data.session){
+      const uid = s.data.session.user.id;
+      const profQ = await sb.from('profiles').select('id,username,display_name,role').eq('id', uid).single();
+      if (!profQ.error && profQ.data){
+        sessionStorage.setItem('dom.currentUser', JSON.stringify(profQ.data));
+        redirectToApp(profQ.data.role);
+      }
+    }
+  })();
+
+  // Сабмит формы
+  const form = document.getElementById('loginForm');
+  const errEl = document.getElementById('error');
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    errEl.textContent = '';
+    const username = (document.getElementById('username').value||'').trim();
+    const password = document.getElementById('password').value||'';
+    try{
+      const prof = await sbLogin(username, password);
+      redirectToApp(prof.role);
+    }catch(err){
+      errEl.textContent = err?.message || 'Ошибка входа';
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Дом — Админ</title>
+
+  <style>
+    *{box-sizing:border-box}
+    html,body{min-height:100%}
+    :root{
+      --bg0:#0d0d23; --bg1:#1a1a3e; --bg2:#2d1b3d;
+      --card:rgba(255,255,255,.06);
+      --border:rgba(255,255,255,.12);
+      --text:#e8e8f0; --muted:#a0a0b8;
+      --a1:#ff6b9d; --a2:#c44bd4; --a3:#7c3aed;
+    }
+    body{
+      margin:0;
+      background:linear-gradient(135deg,var(--bg0) 0%,var(--bg1) 50%,var(--bg2) 100%);
+      color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif;
+      font-weight:500;
+    }
+    .bar{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border)}
+    .btn{appearance:none;border:0;background:rgba(255,255,255,.1);color:#fff;padding:10px 12px;border-radius:12px;cursor:pointer}
+    .btn:hover{background:rgba(255,255,255,.18)}
+    .wrap{max-width:1100px;margin:0 auto;padding:14px}
+    h2{margin:14px 0 10px;font-size:22px}
+    .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+    .card{background:var(--card);backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:18px;padding:14px}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .muted{color:var(--muted)}
+    input,select,textarea{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:10px 12px;outline:none}
+    textarea{min-height:100px;width:100%}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .item{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.04);padding:10px;border-radius:12px;border:1px solid var(--border)}
+    .tag{font-size:12px;color:#cbd5e1;border:1px solid var(--border);border-radius:999px;padding:2px 8px}
+    .accent{background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .danger{background:rgba(239,68,68,.15)!important;color:#fff}
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const { createClient } = supabase;
+    const SUPABASE_URL  = 'https://vkxwcxnufuuemclvduoh.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZreHdjeG51ZnV1ZW1jbHZkdW9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0MDE3MjAsImV4cCI6MjA3Mjk3NzcyMH0.vCbiWFEjIdznoFkR2BniqXWnmThBGI-vMHVo69L1TDM';
+    window.sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+  </script>
+</head>
+<body>
+  <div class="bar">
+    <div><b>Админ</b> — <span class="accent">конструктор</span></div>
+    <div class="row">
+      <a class="btn" href="index.html">↩ Пользовательский режим</a>
+      <button class="btn" id="logoutTopBtn">Выйти</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="grid">
+      <!-- Добавить задачу (включая выбор пользователя) -->
+      <div class="card">
+        <h2>1) Добавить задачу</h2>
+        <div class="row">
+          <label class="muted">День:</label>
+          <select id="taskDay">
+            <option value="1">Понедельник</option>
+            <option value="2">Вторник</option>
+            <option value="3">Среда</option>
+            <option value="4">Четверг</option>
+            <option value="5">Пятница</option>
+            <option value="6">Суббота</option>
+            <option value="7">Воскресенье</option>
+          </select>
+
+          <label class="muted">Кому:</label>
+          <select id="taskOwner"></select>
+
+          <input id="taskTitle" placeholder="Текст задачи" style="flex:1;min-width:220px">
+          <button class="btn" id="addTaskBtn">+ Добавить</button>
+        </div>
+        <div class="muted" style="margin-top:6px">Пользователь видит только свои задачи и отмечает «выполнено/не выполнено» на своей странице.</div>
+      </div>
+
+      <!-- Создать вкладку -->
+      <div class="card">
+        <h2>2) Создать вкладку</h2>
+        <div class="row">
+          <input id="tabTitle" placeholder="Название вкладки" style="flex:1;min-width:220px">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="muted">Для кого:</label>
+          <select id="tabScope" title="Общее / Ника / Славик"></select>
+          <input id="tabOrder" type="number" value="100" style="width:120px" title="Порядок сортировки">
+          <button class="btn" id="addTabBtn">+ Создать вкладку</button>
+        </div>
+        <div class="muted" style="margin-top:6px">«Общее» — видят оба. «Ника»/«Славик» — индивидуальная вкладка.</div>
+      </div>
+
+      <!-- Вкладки (список) -->
+      <div class="card">
+        <h2>3) Вкладки</h2>
+        <div id="tabsList" class="list"></div>
+      </div>
+
+      <!-- Блоки во вкладке -->
+      <div class="card" style="grid-column:1/-1">
+        <h2>4) Блоки контента во вкладке</h2>
+        <div class="row">
+          <label class="muted">Текущая вкладка:</label>
+          <select id="blocksTabSelect" style="min-width:240px"></select>
+          <button class="btn" id="reloadBlocks">⟳ Обновить</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <select id="blockType" style="width:180px">
+            <option value="paragraph">Параграф</option>
+            <option value="accordion">Аккордеон</option>
+          </select>
+          <input id="blockTitle" placeholder="Заголовок (для аккордеона / опционально для параграфа)" style="flex:1">
+        </div>
+        <div style="margin-top:8px">
+          <textarea id="blockContent" placeholder="Текст (markdown допустим)"></textarea>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="blockOrder" type="number" value="100" style="width:120px" title="Порядок">
+          <button class="btn" id="addBlockBtn">+ Добавить блок</button>
+        </div>
+
+        <h3 style="margin:14px 0 8px">Существующие блоки</h3>
+        <div id="blocksList" class="list"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ======== Авторизация и выход ========
+  document.getElementById('logoutTopBtn').onclick = async ()=>{
+    try{ await sb.auth.signOut(); }catch(e){}
+    location.href='login.html';
+  };
+  (async ()=>{
+    const s = await sb.auth.getSession();
+    if (!s.data || !s.data.session) { location.href='login.html'; return; }
+    const uid = s.data.session.user.id;
+    const prof = await sb.from('profiles').select('id,role').eq('id', uid).single();
+    if (prof.error || !prof.data || prof.data.role!=='admin') { location.href='index.html'; return; }
+    await loadProfilesAndFillSelectors();
+    await loadTabs();
+  })();
+
+  // ======== Пользователи (Ника/Славик) ========
+  let profiles = [];
+  let mapIdToLabel = {};
+async function loadProfilesAndFillSelectors(){
+  // берём всех не-админов с валидным id
+  const q = await sb.from('profiles')
+    .select('id,username,display_name,role')
+    .neq('role','admin')
+    .not('id','is',null)
+    .order('username',{ascending:true});
+  const profiles = q.data || [];
+
+  const label = p => (p.display_name || p.username || p.id);
+
+  // Кому (для задач)
+  const taskOwner = document.getElementById('taskOwner');
+  taskOwner.innerHTML = profiles.map(p => `<option value="${p.id}">${label(p)}</option>`).join('');
+
+  // Для кого (вкладка): Общее + персонально
+  const tabScope = document.getElementById('tabScope');
+  tabScope.innerHTML = `<option value="shared">Общее</option>` +
+    profiles.map(p => `<option value="user:${p.id}">${label(p)}</option>`).join('');
+
+  // для других мест используйте тот же массив profiles
+  window.__profiles = profiles;
+}
+
+  // ======== Добавление задач ========
+  document.getElementById('addTaskBtn').onclick = async ()=>{
+    const ownerId = document.getElementById('taskOwner').value;
+    const dow = parseInt(document.getElementById('taskDay').value,10);
+    const title = (document.getElementById('taskTitle').value||'').trim();
+    if(!ownerId || !dow || !title){ alert('Выберите пользователя, день и введите текст'); return; }
+   const payload = { user_id: ownerId, day_of_week: dow, title, status: 'todo' };
+    const r = await sb.from('tasks').insert(payload);
+    if (r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('taskTitle').value='';
+    alert('Задача добавлена');
+  };
+
+  // ======== Вкладки (CMS) ========
+  function slugify(t){
+    return (t||'').toString().trim().toLowerCase()
+      .replace(/[ё]/g,'e').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48) || ('tab-'+Date.now());
+  }
+
+  async function loadTabs(){
+    const q = await sb.from('cms_tabs').select('id,slug,title,visibility,owner_id,sort_order,created_at')
+      .order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+    const tabs = q.data||[];
+    renderTabsList(tabs);
+    renderBlocksTabSelect(tabs);
+    await loadBlocks();
+  }
+
+  function renderTabsList(tabs){
+    const box = document.getElementById('tabsList');
+    if(!tabs.length){ box.innerHTML = '<div class="item"><div class="muted">Пока нет вкладок</div></div>'; return; }
+    box.innerHTML = tabs.map(t=>{
+      const tag = t.visibility==='shared'
+        ? 'Общее'
+        : (mapIdToLabel[t.owner_id] ? ('Индивидуальная • '+mapIdToLabel[t.owner_id]) : 'Индивидуальная');
+      return `
+        <div class="item">
+          <div>
+            <div style="font-weight:700">${t.title}</div>
+            <div class="muted">/${t.slug} • <span class="tag">${tag}</span> • sort ${t.sort_order ?? 100}</div>
+          </div>
+          <div class="row">
+            <button class="btn danger" onclick="delTab('${t.id}')" title="Удалить">Удалить</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderBlocksTabSelect(tabs){
+    const sel = document.getElementById('blocksTabSelect');
+    sel.innerHTML = tabs.map(t=>`<option value="${t.id}">${t.title}</option>`).join('');
+  }
+
+  document.getElementById('addTabBtn').onclick = async ()=>{
+    const title = (document.getElementById('tabTitle').value||'').trim();
+    const scope = document.getElementById('tabScope').value; // 'shared' или 'user:<id>'
+    const sortOrder = parseInt(document.getElementById('tabOrder').value||'100',10);
+    if(!title){ alert('Введите название вкладки'); return; }
+
+    let visibility = 'shared', owner_id = null;
+    if (scope.startsWith('user:')) { visibility='private'; owner_id = scope.split(':')[1]; }
+
+    const payload = { title, slug: slugify(title), visibility, owner_id, sort_order: sortOrder };
+    const r = await sb.from('cms_tabs').insert(payload).select().single();
+    if(r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('tabTitle').value='';
+    await loadTabs();
+    alert('Вкладка создана');
+  };
+
+  async function delTab(id){
+    if(!confirm('Удалить вкладку и её блоки?')) return;
+    const r = await sb.from('cms_tabs').delete().eq('id', id);
+    if(r.error){ alert('Ошибка: '+r.error.message); return; }
+    await loadTabs();
+  }
+
+  // ======== Блоки во вкладке ========
+  document.getElementById('reloadBlocks').onclick = loadBlocks;
+
+  async function loadBlocks(){
+    const tabId = document.getElementById('blocksTabSelect').value;
+    if(!tabId){ document.getElementById('blocksList').innerHTML='<div class="item"><div class="muted">Выберите вкладку</div></div>'; return; }
+    const q = await sb.from('cms_blocks').select('id,kind,title,content,sort_order,created_at').eq('tab_id', tabId)
+      .order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+    const rows = q.data||[];
+    renderBlocks(rows);
+  }
+
+  function renderBlocks(rows){
+    const box = document.getElementById('blocksList');
+    if(!rows.length){ box.innerHTML='<div class="item"><div class="muted">Пока нет блоков</div></div>'; return; }
+    box.innerHTML = rows.map(b=>`
+      <div class="item">
+        <div>
+          <div><b>${b.kind}</b>${b.title? ' — '+b.title : ''}</div>
+          <div class="muted">sort ${b.sort_order ?? 100}</div>
+        </div>
+        <div class="row">
+          <button class="btn danger" onclick="delBlock('${b.id}')">Удалить</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('addBlockBtn').onclick = async ()=>{
+    const tabId = document.getElementById('blocksTabSelect').value;
+    const kind  = document.getElementById('blockType').value;
+    const title = (document.getElementById('blockTitle').value||'').trim() || null;
+    const content = (document.getElementById('blockContent').value||'').trim();
+    const sortOrder = parseInt(document.getElementById('blockOrder').value||'100',10);
+    if(!tabId){ alert('Сначала выберите вкладку'); return; }
+    if(!content){ alert('Введите текст'); return; }
+    const payload = { tab_id: tabId, kind, title, content, sort_order: sortOrder };
+    const r = await sb.from('cms_blocks').insert(payload);
+    if(r.error){ alert('Ошибка: '+r.error.message); return; }
+    document.getElementById('blockTitle').value='';
+    document.getElementById('blockContent').value='';
+    await loadBlocks();
+  };
+
+  async function delBlock(id){
+    if(!confirm('Удалить блок?')) return;
+    const r = await sb.from('cms_blocks').delete().eq('id', id);
+    if(r.error){ alert('Ошибка: '+r.error.message); return; }
+    await loadBlocks();
+  }
+</script>
+</body>
+</html>
